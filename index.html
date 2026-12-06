@@ -35,7 +35,7 @@
   .stats{display:flex;justify-content:center;gap:18px;margin:6px 0 16px;color:#6b5f85;font-size:14px}
   .stats b{color:#2b2140;font-size:18px}
   .hide{display:none!important}
-  .toast{position:fixed;left:50%;top:120px;transform:translateX(-50%);background:rgba(20,14,40,.7);padding:6px 14px;border-radius:999px;font-size:14px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none}
+  .toast{position:fixed;left:50%;top:calc(min(54px, 8vw)*1.5 + 40px);transform:translateX(-50%);background:rgba(20,14,40,.7);padding:6px 14px;border-radius:999px;font-size:14px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none}
   #splash{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(#6f8fe8,#c9a2e8 60%,#ffcfb0);transition:opacity .5s}
   #splash img{width:200px;filter:drop-shadow(0 10px 8px rgba(40,25,60,.3))}
   @keyframes hop{to{transform:translateY(-16px) rotate(3deg)}}
@@ -44,7 +44,7 @@
   .bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#ffe27a,#f2b632);transition:width 3s ease}
   .card{max-height:92vh;overflow:auto}
   .items{font-size:12.5px;color:#6b5f85;background:#fff6e0;border-radius:12px;padding:8px;margin:0 0 14px;line-height:1.7}
-  .powers{position:fixed;top:110px;left:16px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+  .powers{position:fixed;top:calc(min(54px, 8vw)*1.5 + 32px);left:16px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
   .powers .pill{font-size:14px;padding:4px 12px}
   .quote{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);width:min(340px,90vw);background:rgba(255,250,235,.96);color:#4a2c21;border-radius:18px;padding:10px 14px;font-size:14px;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transition:all .35s;pointer-events:none;text-align:center}
   .quote b{display:block;color:#c27a12;font-size:15px;margin-bottom:2px}
@@ -79,8 +79,15 @@
   #lbList li.me{background:#fff1c9;border-radius:10px}
   #lbList .empty{color:#8a7fa3;justify-content:center}
   @keyframes oopsPop{from{transform:scale(.4) rotate(-12deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
-  .hud .pill{font-size:54px;padding:10px 34px;gap:18px;line-height:1.1}
-  .hud .orbicon{width:54px;height:54px;box-shadow:0 0 24px #ffd86b}
+  /* big on large screens, shrinks with the screen width on phones so 5–6 digit scores still fit */
+  .hud{gap:10px}
+  .hud .pill{font-size:min(54px, 8vw);padding:.18em .6em;gap:.3em;line-height:1.1;white-space:nowrap}
+  .hud .orbicon{width:1em;height:1em;flex:none;box-shadow:0 0 .45em #ffd86b}
+  #intro{position:fixed;inset:0;z-index:30;background:#000;display:flex;align-items:center;justify-content:center}
+  #intro video{width:100%;height:100%;object-fit:contain;background:#000}
+  #introSkip{position:fixed;right:16px;bottom:20px;color:rgba(255,255,255,.75);font-size:14px;font-weight:700;background:rgba(0,0,0,.4);padding:6px 12px;border-radius:999px;opacity:0;transition:opacity .4s}
+  #intro.canskip #introSkip{opacity:1}
+  #lock{z-index:25}
 </style>
 </head>
 <body>
@@ -95,8 +102,23 @@
 <div class="powers" id="powers"></div>
 <div class="quote" id="quote"><b id="quoteT"></b><span id="quoteX"></span></div>
 <div class="overlay hide" id="story"><div class="card storycard">
-  <div class="ch">✦ 解鎖回憶 ✦</div><img id="storyImg" alt=""><h2 id="storyT"></h2><p id="storyX"></p>
+  <div class="ch" id="storyCh">✦ 解鎖回憶 ✦</div><img id="storyImg" alt=""><h2 id="storyT"></h2><p id="storyX"></p>
   <button class="go" id="storyBtn">繼續跑 ▶</button><div style="margin-top:10px;font-size:13px;color:#9a7b66">按任意鍵或點一下畫面繼續</div></div></div>
+<div class="overlay hide" id="lock"><div class="card">
+  <div style="font-size:40px">🔒</div>
+  <h2 style="margin:4px 0 6px;font-size:22px;color:#2b2140" id="lockT">遊玩次數已用完</h2>
+  <p class="sub" id="lockX" style="margin-bottom:14px">請工作人員輸入密碼</p>
+  <div id="lockPw">
+    <input id="pwIn" class="name" type="password" inputmode="numeric" autocomplete="off" placeholder="工作人員密碼">
+    <div id="pwErr" style="color:#e0476b;font-size:13px;font-weight:700;min-height:18px;margin:-4px 0 8px"></div>
+    <button class="go" id="pwOk">確認</button>
+    <button class="ghost" id="pwCancel">取消</button>
+  </div>
+  <div id="lockChoice" class="hide">
+    <button class="go" id="lockAgain">再玩一次（同一位玩家）</button>
+    <button class="ghost" id="lockSwap">更換玩家</button>
+  </div>
+</div></div>
 <div id="scare" class="hide"><img id="scareImg" alt=""><div id="scareTxt"></div></div>
 
 <div class="overlay" id="menu">
@@ -139,8 +161,11 @@
       <div>最高分<br><b id="best">0</b></div>
     </div>
     <div class="lb"><div class="lbh">🏆 排行榜 <span id="lbNote"></span></div><ol id="lbList"></ol></div>
-    <button class="go" id="againBtn">再跑一次</button><div style="margin:8px 0 2px;font-size:13px;color:#8a7fa3">按任意鍵再跑一次</div>
-    <button class="ghost" id="homeBtn">回主選單</button>
+    <div id="clearBadge" class="hide" style="margin:-4px 0 10px;font-weight:900;color:#c27a12">🎉 已通關：嘟嘟回到主人身邊了</div>
+    <div id="playsLeft" style="margin:0 0 10px;font-size:14px;font-weight:800;color:#6b5f85"></div>
+    <div id="overNormal"><button class="go" id="againBtn">再跑一次</button><div style="margin:8px 0 2px;font-size:13px;color:#8a7fa3">按任意鍵再跑一次</div>
+    <button class="ghost" id="homeBtn">回主選單</button></div>
+    <div id="overLocked" class="hide"><button class="go" id="unlockBtn">🔒 請工作人員輸入密碼</button></div>
   </div>
 </div>
 
@@ -267,14 +292,14 @@ let state = 'menu';
 let dist, speed, orbCount, obstacles, orbs, parts, laneOcc, gapLeft, shake, shakeT = 0, crashT, t = 0;
 const SHAKE_SECS = 3;
 let pows, fly, magnet, shield, invuln, airGap, airLane, ghost = 0;
-let prevFree = [0,1,2], rowGap = 30;
+let prevFree = [0,1,2], rowGap = 30, ch4Time = 0, cleared = false;
 const player = { lane:1, prevLane:1, x:0, y:0, vy:0, roll:0, phase:0, stumble:0 };
 let buildings = [];
 
 function reset(){
   dist = 0; speed = 14; orbCount = 0; obstacles = []; orbs = []; parts = [];
   laneOcc = [0,0,0]; gapLeft = 30; shake = 0; shakeT = 0; crashT = 0;
-  prevFree = [0,1,2]; rowGap = 30;
+  prevFree = [0,1,2]; rowGap = 30; ch4Time = 0; cleared = false;
   pows = []; fly = 0; magnet = 0; shield = false; invuln = 0; ghost = 0; airGap = 0; airLane = 1;
   if (typeof CHAPTERS !== 'undefined'){ chapter = 0; theme = prevTheme = CHAPTERS[0]; themeFade = 1; }
   Object.assign(player, { lane:1, prevLane:1, x:0, y:0, vy:0, roll:0, stumble:0 });
@@ -293,15 +318,15 @@ const CHAPTERS = [
     text:'主人小學重病住院的時候，媽媽把我買來陪伴他。<br>那是我們第一次見面。<br>從那天起，我的紗袋裡開始裝進第一顆回憶球。',
     sky:['#8fc3ef','#cfe8f6','#f4fbff'], haze:'rgba(240,250,255,.85)', ground:['#d6dee6','#a9b7c6'],
     bld:['#ffffff','#eaf6f3','#d6eee8','#f1f4f9','#e3eefa'], win:'rgba(140,195,220,.4)', trains:AMBULANCE, vehicle:'ambulance', emblem:'cross', low:'cart' },
-  { at:700, title:'第二章・搬了好幾次家',
+  { at:336, title:'第二章・搬了好幾次家',
     text:'主人長大了，搬過好幾次家。<br>書桌上的東西換了一輪又一輪，<br>只有我被他一路帶著走。',
     sky:['#6f8fe8','#c9a2e8','#ffcfb0'], haze:'rgba(255,214,190,.85)', ground:['#c8b6d6','#8f7ea8'],
     bld:['#f6b8a8','#f9d79b','#b8d8e8','#d5c4f0','#a8dcc4','#f3c4d8'], win:'rgba(255,255,255,.35)', trains:TRUCKS, vehicle:'truck', low:'box' },
-  { at:1600, title:'第三章・大三的早八',
+  { at:784, title:'第三章・大三的早八',
     text:'大三那年主人趕早八，我的眼珠鈕扣在捷運上擠斷了線。<br>主人哭著在地上找了很久都沒找到……<br>後來媽媽幫我縫了一個「X」。<br>我覺得這個「X」，比原本的鈕扣更像我自己。',
     sky:['#f6c48f','#fbe0b8','#fff3dc'], haze:'rgba(255,236,205,.9)', ground:['#c9c1b6','#9a9086'],
     bld:['#e8e2d8','#d9d4cc','#c7d3dc','#efe6d2'], win:'rgba(255,255,255,.45)', trains:TRAIN_COLORS, emblem:'school', low:'desk' },
-  { at:2700, title:'第四章・每天通勤的後背包',
+  { at:1344, title:'第四章・每天通勤的後背包',
     text:'現在我掛在主人每天通勤的後背包上。<br>主人迷茫、焦慮的時候，我話不多，<br>但會一直默默陪著他。',
     sky:['#1d1b4a','#4a3a7a','#b0688a'], haze:'rgba(120,80,130,.7)', ground:['#5a4f72','#3a3252'],
     bld:['#4b4772','#3e3a63','#5a4f80','#463d6b'], win:'rgba(255,214,120,.6)', trains:MRT, low:'gate' },
@@ -340,7 +365,7 @@ function spawnRow(z){
       laneOcc[l] = len + Math.max(12, speed*0.9); occ[l] = true;   // ≥ ~0.9 s behind a vehicle before anything else in that lane
     } else {
       obstacles.push({ type, lane:l, z, len:0.35, style: type==='low' ? theme.low : 'bar' });
-      laneOcc[l] = Math.max(laneOcc[l], speed*0.6);   // also leave room behind a barrier before the next thing in that lane
+      laneOcc[l] = Math.max(laneOcc[l], speed*0.95);   // a jump stays ~0.66 s in the air: leave ~0.95 s before the next thing in that lane so there is time to land and jump again
     }
     used.add(l);
   }
@@ -386,10 +411,13 @@ function act(dir){
   if (dir === 'L' && player.lane > 0){ player.prevLane = player.lane; player.lane--; beep(420,0.05,'triangle',0.06); }
   if (dir === 'R' && player.lane < 2){ player.prevLane = player.lane; player.lane++; beep(420,0.05,'triangle',0.06); }
   if (dir === 'U' && player.y <= 0.01){ player.vy = 10.5; player.roll = 0; beep(300,0.12,'square',0.05); }
+  else if (dir === 'U' && fly <= 0) player.jumpBuf = 0.25;   // pressed a little early: jump as soon as we land
   if (dir === 'D' && fly <= 0){ player.roll = 0.65; if (player.y > 0) player.vy = -18; beep(200,0.1,'sine',0.07); }
 }
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
+  if (state === 'intro'){ e.preventDefault(); if (!e.repeat) skipIntro(); return; }
+  if (state === 'lock') return;
   if (state === 'menu'){
     if ($('splash') || e.repeat || ['Shift','Control','Alt','Meta','CapsLock','Tab'].includes(e.key)) return;
     if ($('menu').classList.contains('hide')) return;
@@ -399,7 +427,9 @@ addEventListener('keydown', e => {
   if (state === 'over'){
     e.preventDefault();
     // short guard so a key still held from the crash doesn't skip the results
-    if (!e.repeat && !$('over').classList.contains('hide') && performance.now() - overShownAt > 900) $('againBtn').click();
+    if (!e.repeat && !$('over').classList.contains('hide') && performance.now() - overShownAt > 900){
+      if (playsLeft() > 0) $('againBtn').click(); else $('unlockBtn').click();
+    }
     return;
   }
   const m = { ArrowLeft:'L', ArrowRight:'R', ArrowUp:'U', ArrowDown:'D', a:'L', d:'R', w:'U', s:'D', ' ':'U' }[e.key];
@@ -434,7 +464,17 @@ function startGame(){
   seenCh.delete(0);   // chapter 1 card shows in full on every new run
   showChapter();
 }
+function showClear(){
+  state = 'story';
+  $('storyCh').textContent = '✦ 通關 ✦'; $('storyCh').style.fontSize = '30px'; $('storyCh').style.letterSpacing = '4px';
+  $('storyImg').src = FRONT_GIF;
+  $('storyT').textContent = '嘟嘟找到主人了！';
+  $('storyX').innerHTML = '找回的回憶越來越多，主人終於感覺到嘟嘟。<br>嘟嘟一躍，跳回主人包包上，回到他身邊。<br>繼續跑，收集更多回憶球，挑戰更高分！';
+  $('story').classList.remove('hide'); storyShownAt = performance.now();
+  [523,659,784,1046].forEach((f,i) => setTimeout(() => beep(f,0.2,'triangle',0.09), i*120));
+}
 function showChapter(){
+  $('storyCh').textContent = '✦ 解鎖回憶 ✦'; $('storyCh').style.fontSize = ''; $('storyCh').style.letterSpacing = '';
   const c = CHAPTERS[chapter];
   if (!seenCh.has(chapter)){
     seenCh.add(chapter); state = 'story';
@@ -457,7 +497,8 @@ $('storyBtn').onclick = () => {
   if (state !== 'story') return;
   $('story').classList.add('hide'); state = 'play'; invuln = Math.max(invuln, 0.8);
   obstacles = obstacles.filter(o => !(o.z > -1 && o.z < 16));
-  if (chapter === 0) toast('出發吧，嘟嘟！');
+  if (cleared && ch4Time >= 15 && $('storyCh').textContent.includes('通關')){ toast('繼續跑，挑戰更高分！'); $('storyCh').textContent = '✦ 解鎖回憶 ✦'; }
+  else if (chapter === 0) toast('出發吧，嘟嘟！');
 };
 let quoteT;
 function showQuote(title, text){
@@ -475,8 +516,49 @@ $('scare').onclick = () => { if (crashT > 0.05) crashT = 0.05; };
 $('startBtn').onclick = () => {
   const n = $('nameIn').value.trim();
   if (!n){ $('nameIn').classList.remove('err'); void $('nameIn').offsetWidth; $('nameIn').classList.add('err'); $('nameIn').focus(); toast('先輸入你的名字喔！'); return; }
-  playerName = n; store.set('mr_name', n); $('nameIn').blur(); startGame();
+  playerName = n; store.set('mr_name', n); $('nameIn').blur(); beginRun(true);
 };
+
+// ---------- play limits (per name, on this device) ----------
+// Each name gets 2 runs. Bringing a friend to follow/like/share earns one more run:
+// the staff enters the password and picks "再玩一次" (adds a run) or "更換玩家".
+const STAFF_PW = '887711';
+let plays = {}; try{ plays = JSON.parse(store.get('mr_plays') || '{}'); }catch(e){ plays = {}; }
+const nameKey = () => (playerName || '').trim().toLowerCase();
+function rec(){ const k = nameKey(); if (!plays[k]) plays[k] = { used: 0, allowed: 2 }; return plays[k]; }
+function savePlays(){ store.set('mr_plays', JSON.stringify(plays)); }
+function playsLeft(){ const r = rec(); return r.allowed - r.used; }
+function beginRun(fromMenu){
+  if (playsLeft() <= 0){ showLock(); return; }
+  const r = rec(); r.used++; savePlays();
+  const go = () => { startGame(); toast(`第 ${r.used} 次遊玩（共 ${r.allowed} 次）`); };
+  go();
+}
+let lockFrom = 'menu';
+function showLock(){
+  lockFrom = state; state = 'lock';
+  $('lockT').textContent = `${playerName} 的遊玩次數已用完`;
+  $('lockX').innerHTML = '拉一位朋友追蹤、按讚、轉發，可以多玩一次！<br>請工作人員輸入密碼';
+  $('lockPw').classList.remove('hide'); $('lockChoice').classList.add('hide'); $('pwErr').textContent = ''; $('pwIn').value = '';
+  $('lock').classList.remove('hide'); setTimeout(() => $('pwIn').focus(), 50);
+}
+function hideLock(){ $('lock').classList.add('hide'); $('pwIn').blur(); }
+$('unlockBtn').onclick = showLock;
+$('pwOk').onclick = () => {
+  if ($('pwIn').value.trim() === STAFF_PW){
+    $('lockPw').classList.add('hide'); $('lockChoice').classList.remove('hide');
+    $('lockX').textContent = '密碼正確，請選擇下一步'; $('lockAgain').focus();
+  } else { $('pwErr').textContent = '密碼錯誤'; $('pwIn').select(); }
+};
+$('pwIn').addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter'){ e.preventDefault(); $('pwOk').click(); } });
+$('pwCancel').onclick = () => { hideLock(); state = lockFrom; };
+$('lockAgain').onclick = () => { rec().allowed++; savePlays(); hideLock(); beginRun(false); };
+$('lockSwap').onclick = () => {
+  hideLock(); $('over').classList.add('hide'); $('menu').classList.remove('hide'); state = 'menu'; reset();
+  playerName = ''; $('nameIn').value = ''; setTimeout(() => $('nameIn').focus(), 50);
+};
+
+function skipIntro(){}
 $('nameIn').addEventListener('input', () => $('nameIn').classList.remove('err'));
 $('nameIn').addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'ArrowDown'){ e.preventDefault(); $('startBtn').click(); } });
 
@@ -484,6 +566,10 @@ $('nameIn').addEventListener('keydown', e => { if (e.isComposing || e.keyCode ==
 let playerName = store.get('mr_name') || '';
 $('nameIn').value = playerName;
 let localLB = []; try{ localLB = JSON.parse(store.get('mr_lb') || '[]'); }catch(e){ localLB = []; }
+// each player (by name, case-insensitive) keeps only their best run; older saves with repeats are folded here
+const lbKey = n => String(n || '').trim().toLowerCase();
+(() => { const best = {}; for (const r of localLB){ const k = lbKey(r.name); if (!best[k] || r.score > best[k].score) best[k] = r; }
+  localLB = Object.values(best).sort((a,b) => b.score - a.score); })();
 let db = null, uid = null, cloud = 'pending', cloudRows = [], myLast = null;
 (async () => {
   try{
@@ -498,10 +584,15 @@ let db = null, uid = null, cloud = 'pending', cloudRows = [], myLast = null;
       () => { cloud = 'off'; if (state === 'over') renderLB(); });
   }catch(e){ cloud = 'off'; }
 })();
+let newBest = false;
 function submitScore(s){
-  const entry = { name: playerName || '無名氏', score: s, orbs: orbCount, at: Date.now() };
-  localLB.push(entry); localLB.sort((a,b) => b.score - a.score); localLB = localLB.slice(0, 30);
-  store.set('mr_lb', JSON.stringify(localLB)); myLast = entry;
+  const entry = { name: playerName || '無名氏', score: s, orbs: orbCount, at: Date.now(), cleared };
+  const k = lbKey(entry.name), i = localLB.findIndex(r => lbKey(r.name) === k);
+  newBest = i < 0 || s > localLB[i].score;
+  if (i < 0) localLB.push(entry); else if (newBest) localLB[i] = entry;
+  localLB.sort((a,b) => b.score - a.score); localLB = localLB.slice(0, 5000);   // room for thousands of players
+  store.set('mr_lb', JSON.stringify(localLB));
+  myLast = localLB.find(r => lbKey(r.name) === k);
   if (cloud === 'on' && db && uid){
     try{
       const ref = db.doc('scores/' + uid);
@@ -524,8 +615,8 @@ function renderLB(){
       note = '你的分數只記在這台裝置';
     } else note = '大家一起比！';
   } else {
-    rows = localLB.map(r => ({ name: r.name, score: r.score, me: r === myLast }));
-    note = '這台裝置的紀錄';
+    rows = localLB.map(r => ({ name: r.name + (r.cleared ? ' 👑' : ''), score: r.score, me: r === myLast }));
+    note = newBest ? '新的個人最高分！' : `你的最高分是 ${myLast ? myLast.score : 0} 分`;
   }
   rows.sort((a,b) => b.score - a.score);
   const list = $('lbList'); list.innerHTML = '';
@@ -542,7 +633,7 @@ function renderLB(){
   $('lbNote').textContent = note;
   const meLi = list.querySelector('.me'); if (meLi) meLi.scrollIntoView({ block: 'nearest' });
 }
-$('againBtn').onclick = startGame;
+$('againBtn').onclick = () => beginRun(false);
 $('homeBtn').onclick = () => { $('over').classList.add('hide'); $('menu').classList.remove('hide'); state = 'menu'; reset(); };
 let toastT;
 function toast(msg){ const el = $('toast'); el.textContent = msg; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => el.style.opacity = 0, 1300); }
@@ -556,6 +647,10 @@ function gameOver(){
   if (s > best){ best = s; store.set('mr_best', String(best)); }
   $('finalScore').textContent = s; $('finalOrbs').textContent = orbCount; $('best').textContent = best;
   $('overName').textContent = playerName ? playerName + '，' : '';
+  const left = playsLeft();
+  $('playsLeft').textContent = left > 0 ? `${playerName} 還可以再玩 ${left} 次` : `${playerName} 的遊玩次數已用完`;
+  $('overNormal').classList.toggle('hide', left <= 0); $('overLocked').classList.toggle('hide', left > 0);
+  $('clearBadge').classList.toggle('hide', !cleared);
   $('over').classList.remove('hide'); overShownAt = performance.now();
   submitScore(s);
 }
@@ -571,6 +666,11 @@ function update(dt){
   themeFade = Math.min(1, themeFade + dt*0.5);
   if (state === 'play' && !crashT && chapter+1 < CHAPTERS.length && dist >= CHAPTERS[chapter+1].at){
     chapter++; prevTheme = theme; theme = CHAPTERS[chapter]; themeFade = 0; showChapter();
+  }
+  // about 15 s into chapter 4: 嘟嘟 finds its owner (通關), then the run carries on for a higher score
+  if (state === 'play' && !crashT && chapter === CHAPTERS.length - 1 && !cleared){
+    ch4Time += dt;
+    if (ch4Time >= 15){ cleared = true; showClear(); }
   }
 
   // scenery
@@ -605,7 +705,10 @@ function update(dt){
   } else {
     player.vy -= 32*dt; player.y += player.vy*dt;
   }
-  if (player.y < 0){ if (player.vy < -2) player.land = 0.13; player.y = 0; player.vy = 0; }
+  if (player.y < 0){ if (player.vy < -2) player.land = 0.13; player.y = 0; player.vy = 0;
+    if (player.jumpBuf > 0 && fly <= 0){ player.jumpBuf = 0; player.land = 0; player.vy = 10.5; player.roll = 0; beep(300,0.12,'square',0.05); }
+  }
+  if (player.jumpBuf > 0) player.jumpBuf -= dt;
   if (player.land > 0) player.land -= dt;
   if (magnet > 0) magnet -= dt;
   if (invuln > 0) invuln -= dt;
