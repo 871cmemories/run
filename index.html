@@ -75,7 +75,11 @@
   #lbList li:last-child{border-bottom:0}
   #lbList .r{width:26px;text-align:center;font-weight:900;color:#c27a12}
   #lbList .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #lbList .s{font-weight:900}
+  #lbList .s{font-weight:900;width:64px;text-align:right}
+  #lbList .o{width:62px;display:flex;align-items:center;justify-content:flex-end;gap:5px;font-weight:700;color:#8a6a1a}
+  #lbList .o i{width:12px;height:12px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#fffbe6 0 12%,#ffe27a 35%,#f2b632 75%,#c98a12)}
+  #lbList li.head{border-bottom:1px solid #d9cfe8;padding-top:0;font-size:12px;font-weight:700;color:#8a7fa3}
+  #lbList li.head .o,#lbList li.head .s{color:#8a7fa3;font-weight:700}
   #lbList li.me{background:#fff1c9;border-radius:10px}
   #lbList .empty{color:#8a7fa3;justify-content:center}
   @keyframes oopsPop{from{transform:scale(.4) rotate(-12deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
@@ -608,27 +612,36 @@ function submitScore(s){
 function renderLB(){
   let rows, note;
   if (cloud === 'on' || cloud === 'readonly'){
-    rows = cloudRows.filter(r => typeof r.score === 'number').map(r => ({ name: String(r.name || '無名氏').slice(0,12), score: r.score, me: r.id === uid && cloud === 'on' }));
+    rows = cloudRows.filter(r => typeof r.score === 'number').map(r => ({ name: String(r.name || '無名氏').slice(0,12), score: r.score, orbs: r.orbs, me: r.id === uid && cloud === 'on' }));
     if (cloud === 'readonly'){
       const b = localLB[0];
-      if (b) rows.push({ name: b.name + '（本機）', score: b.score, me: true });
+      if (b) rows.push({ name: b.name + '（本機）', score: b.score, orbs: b.orbs, me: true });
       note = '你的分數只記在這台裝置';
     } else note = '大家一起比！';
   } else {
-    rows = localLB.map(r => ({ name: r.name + (r.cleared ? ' 👑' : ''), score: r.score, me: r === myLast }));
+    rows = localLB.map(r => ({ name: r.name + (r.cleared ? ' 👑' : ''), score: r.score, orbs: r.orbs, me: r === myLast }));
     note = newBest ? '新的個人最高分！' : `你的最高分是 ${myLast ? myLast.score : 0} 分`;
   }
   rows.sort((a,b) => b.score - a.score);
   const list = $('lbList'); list.innerHTML = '';
   if (!rows.length){ const li = document.createElement('li'); li.className = 'empty'; li.textContent = '還沒有紀錄，快來搶第一！'; list.appendChild(li); }
+  if (rows.length){
+    const h = document.createElement('li'); h.className = 'head';
+    const a = document.createElement('span'); a.className = 'r'; a.textContent = '';
+    const b2 = document.createElement('span'); b2.className = 'n'; b2.textContent = '玩家';
+    const c = document.createElement('span'); c.className = 'o'; c.textContent = '回憶球';
+    const d = document.createElement('span'); d.className = 's'; d.textContent = '總分';
+    h.append(a, b2, c, d); list.appendChild(h);
+  }
   const meIdx = rows.findIndex(r => r.me);
   rows.forEach((r, i) => {
     if (i >= 10 && i !== meIdx) return;
     const li = document.createElement('li'); if (r.me) li.className = 'me';
     const rk = document.createElement('span'); rk.className = 'r'; rk.textContent = ['🥇','🥈','🥉'][i] || String(i+1);
     const nm = document.createElement('span'); nm.className = 'n'; nm.textContent = r.name;
+    const ob = document.createElement('span'); ob.className = 'o'; ob.append(document.createElement('i'), String(typeof r.orbs === 'number' ? r.orbs : '–'));
     const sc = document.createElement('span'); sc.className = 's'; sc.textContent = r.score;
-    li.append(rk, nm, sc); list.appendChild(li);
+    li.append(rk, nm, ob, sc); list.appendChild(li);
   });
   $('lbNote').textContent = note;
   const meLi = list.querySelector('.me'); if (meLi) meLi.scrollIntoView({ block: 'nearest' });
