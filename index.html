@@ -70,6 +70,9 @@
   .lb{text-align:left;background:#f6f1fc;border-radius:14px;padding:10px 12px;margin:0 0 14px}
   .lbh{font-weight:900;font-size:15px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:baseline}
   #lbNote{font-weight:600;font-size:11px;color:#8a7fa3}
+  .lbtabs{display:flex;gap:6px;margin:0 0 6px}
+  .lbtabs button{flex:1;width:auto;padding:6px;font-size:13px;border-radius:10px;background:#ebe3f7;color:#6b5f85}
+  .lbtabs button.on{background:#2b2140;color:#fff}
   #lbList{margin:0;padding:0;list-style:none;max-height:230px;overflow:auto}
   #lbList li{display:flex;gap:8px;align-items:center;padding:6px 6px;font-size:14px;border-bottom:1px dashed #e3d9f2}
   #lbList li:last-child{border-bottom:0}
@@ -164,7 +167,7 @@
       <div>回憶球<br><b id="finalOrbs">0</b></div>
       <div>最高分<br><b id="best">0</b></div>
     </div>
-    <div class="lb"><div class="lbh">🏆 排行榜 <span id="lbNote"></span></div><ol id="lbList"></ol></div>
+    <div class="lb"><div class="lbh"><span id="lbTitle">🏆 排行榜</span><span id="lbNote"></span></div><div class="lbtabs"><button id="tabDay" class="on">今日排行</button><button id="tabAll">展期總排行</button></div><ol id="lbList"></ol></div>
     <div id="clearBadge" class="hide" style="margin:-4px 0 10px;font-weight:900;color:#c27a12">🎉 已通關：嘟嘟回到主人身邊了</div>
     <div id="playsLeft" style="margin:0 0 10px;font-size:14px;font-weight:800;color:#6b5f85"></div>
     <div id="overNormal"><button class="go" id="againBtn">再跑一次</button><div style="margin:8px 0 2px;font-size:13px;color:#8a7fa3">按任意鍵再跑一次</div>
@@ -588,7 +591,19 @@ let db = null, uid = null, cloud = 'pending', cloudRows = [], myLast = null;
       () => { cloud = 'off'; if (state === 'over') renderLB(); });
   }catch(e){ cloud = 'off'; }
 })();
-let newBest = false;
+let newBest = false, newBestDay = false, myDay = null, lbTab = 'day';
+const pad2 = n => String(n).padStart(2, '0');
+const dayKey = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()); };
+const dayLabel = (t = Date.now()) => { const d = new Date(t); return `${d.getMonth()+1}月${d.getDate()}日（${'日一二三四五六'[d.getDay()]}）`; };
+let dayLB = {}; try{ dayLB = JSON.parse(store.get('mr_lb_days') || '{}') || {}; }catch(e){ dayLB = {}; }
+// first run with this version: rebuild day lists from the runs already saved
+if (!Object.keys(dayLB).length) for (const r of localLB){ if (!r.at) continue; const k = dayKey(r.at); (dayLB[k] = dayLB[k] || []).push(r); }
+function saveDays(){
+  const keys = Object.keys(dayLB).sort(); while (keys.length > 90) delete dayLB[keys.shift()];   // keep about three months
+  store.set('mr_lb_days', JSON.stringify(dayLB));
+}
+$('tabDay').onclick = () => { lbTab = 'day'; renderLB(); };
+$('tabAll').onclick = () => { lbTab = 'all'; renderLB(); };
 function submitScore(s){
   const entry = { name: playerName || '無名氏', score: s, orbs: orbCount, at: Date.now(), cleared };
   const k = lbKey(entry.name), i = localLB.findIndex(r => lbKey(r.name) === k);
@@ -597,6 +612,12 @@ function submitScore(s){
   localLB.sort((a,b) => b.score - a.score); localLB = localLB.slice(0, 5000);   // room for thousands of players
   store.set('mr_lb', JSON.stringify(localLB));
   myLast = localLB.find(r => lbKey(r.name) === k);
+  const today = dayKey(), list = dayLB[today] = dayLB[today] || [];
+  const j = list.findIndex(r => lbKey(r.name) === k);
+  newBestDay = j < 0 || s > list[j].score;
+  if (j < 0) list.push(entry); else if (newBestDay) list[j] = entry;
+  list.sort((a,b) => b.score - a.score); dayLB[today] = list.slice(0, 5000); saveDays();
+  myDay = dayLB[today].find(r => lbKey(r.name) === k);
   if (cloud === 'on' && db && uid){
     try{
       const ref = db.doc('scores/' + uid);
@@ -610,6 +631,8 @@ function submitScore(s){
   renderLB();
 }
 function renderLB(){
+  $('tabDay').classList.toggle('on', lbTab === 'day'); $('tabAll').classList.toggle('on', lbTab !== 'day');
+  $('lbTitle').textContent = lbTab === 'day' ? `🏆 ${dayLabel()} 排行榜` : '🏆 展期總排行榜';
   let rows, note;
   if (cloud === 'on' || cloud === 'readonly'){
     rows = cloudRows.filter(r => typeof r.score === 'number').map(r => ({ name: String(r.name || '無名氏').slice(0,12), score: r.score, orbs: r.orbs, me: r.id === uid && cloud === 'on' }));
@@ -619,8 +642,13 @@ function renderLB(){
       note = '你的分數只記在這台裝置';
     } else note = '大家一起比！';
   } else {
-    rows = localLB.map(r => ({ name: r.name + (r.cleared ? ' 👑' : ''), score: r.score, orbs: r.orbs, me: r === myLast }));
-    note = newBest ? '新的個人最高分！' : `你的最高分是 ${myLast ? myLast.score : 0} 分`;
+    if (lbTab === 'day'){
+      rows = (dayLB[dayKey()] || []).map(r => ({ name: r.name + (r.cleared ? ' 👑' : ''), score: r.score, orbs: r.orbs, me: r === myDay }));
+      note = !myDay ? '' : newBestDay ? '你今天的新高分！' : `你今天最高 ${myDay.score} 分`;
+    } else {
+      rows = localLB.map(r => ({ name: r.name + (r.cleared ? ' 👑' : ''), score: r.score, orbs: r.orbs, me: r === myLast }));
+      note = !myLast ? '' : newBest ? '新的個人最高分！' : `你的最高分是 ${myLast.score} 分`;
+    }
   }
   rows.sort((a,b) => b.score - a.score);
   const list = $('lbList'); list.innerHTML = '';
