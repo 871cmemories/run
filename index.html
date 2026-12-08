@@ -729,7 +729,8 @@ function update(dt){
     updateParts(dt); return;
   }
 
-  speed = Math.min(34, speed + dt*0.28);
+  // before the clear: speeds up to 34; after the clear it keeps getting faster (up to 52) for the high-score run
+  speed = cleared ? Math.min(52, speed + dt*0.22) : Math.min(34, speed + dt*0.28);
 
   // player
   const tx = laneX(player.lane);
