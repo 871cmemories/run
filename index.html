@@ -44,7 +44,7 @@
   .bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#ffe27a,#f2b632);transition:width 3s ease}
   .card{max-height:92vh;overflow:auto}
   .items{font-size:12.5px;color:#6b5f85;background:#fff6e0;border-radius:12px;padding:8px;margin:0 0 14px;line-height:1.7}
-  .powers{position:fixed;top:calc(min(54px, 8vw)*1.5 + 32px);left:16px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+  .powers{position:fixed;top:calc(min(54px, 8vw)*1.5 + min(22px, 4vw)*1.7 + 44px);left:16px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
   .powers .pill{font-size:14px;padding:4px 12px}
   .quote{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);width:min(340px,90vw);background:rgba(255,250,235,.96);color:#4a2c21;border-radius:18px;padding:10px 14px;font-size:14px;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transition:all .35s;pointer-events:none;text-align:center}
   .quote b{display:block;color:#c27a12;font-size:15px;margin-bottom:2px}
@@ -89,6 +89,7 @@
   /* big on large screens, shrinks with the screen width on phones so 5–6 digit scores still fit */
   .hud{gap:10px}
   .hud .pill{font-size:min(54px, 8vw);padding:.18em .6em;gap:.3em;line-height:1.1;white-space:nowrap}
+  .hud .pill.mult{font-size:min(22px, 4vw);padding:.25em .8em}
   .hud .orbicon{width:1em;height:1em;flex:none;box-shadow:0 0 .45em #ffd86b}
   #intro{position:fixed;inset:0;z-index:30;background:#000;display:flex;align-items:center;justify-content:center}
   #intro video{width:100%;height:100%;object-fit:contain;background:#000}
@@ -102,7 +103,7 @@
 <div id="splash"><img id="splashImg" alt=""><div class="t">哈囉我是嘟嘟！<br>我的袋子裏都是裝着金色回憶球，<br>你們幫我一起收集吧！</div><div class="bar"><i id="barFill"></i></div></div>
 
 <div class="hud" id="hud">
-  <div class="pill" id="score">0</div>
+  <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start"><div class="pill" id="score">0</div><div class="pill mult" id="multPill">速度 ×1.0</div></div>
   <div class="pill"><span class="orbicon"></span><span id="orbs">0</span></div>
 </div>
 <div class="toast" id="toast"></div>
@@ -300,6 +301,10 @@ let dist, speed, orbCount, obstacles, orbs, parts, laneOcc, gapLeft, shake, shak
 const SHAKE_SECS = 3;
 let pows, fly, magnet, shield, invuln, airGap, airLane, ghost = 0;
 let prevFree = [0,1,2], rowGap = 30, ch4Time = 0, cleared = false;
+// speed = baseSpeed (the original ramp, unchanged) × mult (the stage multiplier)
+let baseSpeed = 14, mult = 1, playTime = 0, clearScore = 0;
+const STAGE_MULT = [1, 1.2, 1.4, 2.0];          // ch1 ×1, ch2 +0.2, ch3 +0.2, ch4 +0.6
+const STAGE_TIME = [0, 20, 40, 60];             // chapters unlock by play time, so each stays ~20 s however fast it gets
 const player = { lane:1, prevLane:1, x:0, y:0, vy:0, roll:0, phase:0, stumble:0 };
 let buildings = [];
 
@@ -307,6 +312,8 @@ function reset(){
   dist = 0; speed = 14; orbCount = 0; obstacles = []; orbs = []; parts = [];
   laneOcc = [0,0,0]; gapLeft = 30; shake = 0; shakeT = 0; crashT = 0;
   prevFree = [0,1,2]; rowGap = 30; ch4Time = 0; cleared = false;
+  baseSpeed = 14; mult = 1; playTime = 0; clearScore = 0;
+  if (document.getElementById('multPill')) document.getElementById('multPill').textContent = '速度 ×1.0';
   pows = []; fly = 0; magnet = 0; shield = false; invuln = 0; ghost = 0; airGap = 0; airLane = 1;
   if (typeof CHAPTERS !== 'undefined'){ chapter = 0; theme = prevTheme = CHAPTERS[0]; themeFade = 1; }
   Object.assign(player, { lane:1, prevLane:1, x:0, y:0, vy:0, roll:0, stumble:0 });
@@ -680,6 +687,11 @@ let toastT;
 function toast(msg){ const el = $('toast'); el.textContent = msg; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => el.style.opacity = 0, 1300); }
 
 function score(){ return Math.floor(dist) + orbCount*10; }
+function setMult(m){
+  if (m === mult) return;
+  mult = m; $('multPill').textContent = `速度 ×${m.toFixed(1)}`;
+  toast(`速度提升！×${m.toFixed(1)}`); beep(880,0.12,'triangle',0.08);
+}
 
 let overShownAt = 0;
 function gameOver(){
@@ -705,13 +717,20 @@ function update(dt){
   const step = spd*dt;
   dist += state === 'play' ? step : 0;
   themeFade = Math.min(1, themeFade + dt*0.5);
-  if (state === 'play' && !crashT && chapter+1 < CHAPTERS.length && dist >= CHAPTERS[chapter+1].at){
+  if (running) playTime += dt;
+  if (state === 'play' && !crashT && chapter+1 < CHAPTERS.length && playTime >= STAGE_TIME[chapter+1]){
     chapter++; prevTheme = theme; theme = CHAPTERS[chapter]; themeFade = 0; showChapter();
+    setMult(STAGE_MULT[chapter]);
+  }
+  // after the full clear: +0.2× for every 1,500 points, stacking with no end
+  if (running && cleared){
+    const m = +(STAGE_MULT[3] + 0.2*Math.floor((score() - clearScore)/1500)).toFixed(1);
+    if (m > mult) setMult(m);
   }
   // about 15 s into chapter 4: 嘟嘟 finds its owner (通關), then the run carries on for a higher score
   if (state === 'play' && !crashT && chapter === CHAPTERS.length - 1 && !cleared){
     ch4Time += dt;
-    if (ch4Time >= 15){ cleared = true; showClear(); }
+    if (ch4Time >= 15){ cleared = true; clearScore = score(); showClear(); }
   }
 
   // scenery
@@ -719,7 +738,7 @@ function update(dt){
   buildings = buildings.filter(b => b.z + b.len > -CAMZ);
   ensureBuildings();
   player.phase += step*0.9;
-  if (step > 0) player.anim = (player.anim||0) + dt*(11 + Math.max(0, speed-14)*0.3);
+  if (step > 0) player.anim = (player.anim||0) + dt*Math.min(20, 11 + Math.max(0, speed-14)*0.3);
 
   if (state !== 'play'){ camX += (player.x*0.55 - camX)*Math.min(1,dt*6); return; }
 
@@ -729,8 +748,9 @@ function update(dt){
     updateParts(dt); return;
   }
 
-  // before the clear: speeds up to 34; after the clear it keeps getting faster (up to 52) for the high-score run
-  speed = cleared ? Math.min(52, speed + dt*0.22) : Math.min(34, speed + dt*0.28);
+  // the original ramp (14 → 34) stays as it was; the stage multiplier stacks on top of it
+  baseSpeed = Math.min(34, baseSpeed + dt*0.28);
+  speed = baseSpeed * mult;
 
   // player
   const tx = laneX(player.lane);
@@ -776,7 +796,7 @@ function update(dt){
   // collisions
   const rolling = player.roll > 0;
   for (const o of pows){
-    if (Math.abs(o.z) < 0.8 && Math.abs(player.x - laneX(o.lane)) < 0.8 && player.y < 2.2){
+    if (o.z < 0.8 && o.z + step > -0.8 && Math.abs(player.x - laneX(o.lane)) < 0.8 && player.y < 2.2){
       o.got = true; const info = POWER_INFO[o.kind];
       if (o.kind === 'hat'){ fly = 7; airGap = 0; airLane = player.lane; }
       if (o.kind === 'sack') magnet = 9;
@@ -791,7 +811,7 @@ function update(dt){
   for (const o of obstacles){
     if (safe) break;
     const ox = laneX(o.lane);
-    if (o.z < 0.5 && o.z + o.len > -0.5 && Math.abs(player.x - ox) < 0.8){
+    if (o.z < 0.5 && o.z + o.len + step > -0.5 && Math.abs(player.x - ox) < 0.8){
       let hit = false;
       if (o.type === 'train') hit = true;
       if (o.type === 'low' && player.y < 0.9) hit = true;
@@ -815,7 +835,7 @@ function update(dt){
     }
   }
   for (const o of orbs){
-    if (Math.abs(o.z) < 0.7 && Math.abs(player.x - o.x) < 0.75 && Math.abs((player.y + (rolling?0.4:0.8)) - o.y) < 1.0){
+    if (o.z < 0.7 && o.z + step > -0.7 && Math.abs(player.x - o.x) < 0.75 && Math.abs((player.y + (rolling?0.4:0.8)) - o.y) < 1.0){
       o.got = true; orbCount++;
       beep(700 + (orbCount%5)*90, 0.09, 'sine', 0.09);
       const p = P(o.x, o.y, o.z);
