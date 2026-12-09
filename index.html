@@ -720,11 +720,11 @@ function update(dt){
   if (running) playTime += dt;
   if (state === 'play' && !crashT && chapter+1 < CHAPTERS.length && playTime >= STAGE_TIME[chapter+1]){
     chapter++; prevTheme = theme; theme = CHAPTERS[chapter]; themeFade = 0; showChapter();
-    setMult(STAGE_MULT[chapter]);
   }
   // after the full clear: +0.2× for every 1,500 points, stacking with no end
   if (running && cleared){
-    const m = +(STAGE_MULT[3] + 0.2*Math.floor((score() - clearScore)/1500)).toFixed(1);
+    const n = Math.floor((score() - clearScore)/1500);
+    const m = n <= 0 ? 1.2 : n === 1 ? 1.4 : +(2.0 + 0.2*(n-2)).toFixed(1);
     if (m > mult) setMult(m);
   }
   // about 15 s into chapter 4: 嘟嘟 finds its owner (通關), then the run carries on for a higher score
